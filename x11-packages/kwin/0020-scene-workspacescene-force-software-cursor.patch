@@ -1,0 +1,41 @@
+From 1824d52ce272e05558b9bfd1f76680239ddf6cf9 Mon Sep 17 00:00:00 2001
+From: lfdevs <lfdevs@lfdevs.com>
+Date: Sun, 27 Dec 2026 22:16:02 +0800
+Subject: [PATCH] scene/workspacescene: force software cursor with a single
+ output layer
+
+Anland exposes only one output layer. In that configuration the cursor can be selected as a separate layer and rendered into the primary buffer, causing it to use the full screen size. Force cursor compositing whenever maxTotalCount is one.
+---
+ src/scene/workspacescene.cpp | 7 ++++---
+ 1 file changed, 4 insertions(+), 3 deletions(-)
+
+diff --git a/src/scene/workspacescene.cpp b/src/scene/workspacescene.cpp
+index 571948e9fa..6e279b2a09 100644
+--- a/src/scene/workspacescene.cpp
++++ b/src/scene/workspacescene.cpp
+@@ -403,10 +403,11 @@ QList<Item *> WorkspaceScene::layerCandidates(ssize_t maxTotalCount) const
+         return {containerItem()};
+     }
+ 
+-    const auto fallback = [this, maxTotalCount]() {
++    const bool forceSoftwareCursor = s_forceSoftwareCursor || maxTotalCount == 1;
++    const auto fallback = [this, maxTotalCount, forceSoftwareCursor]() {
+         QList<Item *> ret;
+         if (maxTotalCount > 1
+-            && !s_forceSoftwareCursor
++            && !forceSoftwareCursor
+             && cursorItem()->isVisible()
+             && painted_delegate->viewport().intersects(cursorItem()->mapToView(cursorItem()->boundingRect(), painted_delegate))) {
+             ret.push_back(cursorItem());
+@@ -429,7 +430,7 @@ QList<Item *> WorkspaceScene::layerCandidates(ssize_t maxTotalCount) const
+             continue;
+         }
+         if (item == cursorItem()) {
+-            if (s_forceSoftwareCursor) {
++            if (forceSoftwareCursor) {
+                 needsCompositedScene = true;
+                 occupied |= mapToDevice(painted_delegate, item, item->boundingRect()) & painted_delegate->deviceRect();
+                 continue;
+-- 
+2.47.3
+
