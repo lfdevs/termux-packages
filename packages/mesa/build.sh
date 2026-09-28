@@ -3,19 +3,22 @@ TERMUX_PKG_DESCRIPTION="An open-source implementation of the OpenGL specificatio
 TERMUX_PKG_LICENSE="MIT"
 TERMUX_PKG_LICENSE_FILE="docs/license.rst"
 TERMUX_PKG_MAINTAINER="@termux"
-TERMUX_PKG_VERSION="26.3.1"
+TERMUX_PKG_VERSION="27.0.0-devel-20261129"
 TERMUX_PKG_SRCURL=(
-	https://archive.mesa3d.org/mesa-${TERMUX_PKG_VERSION}.tar.xz
+	https://github.com/lfdevs/mesa-for-android-container/archive/refs/tags/mesa-${TERMUX_PKG_VERSION}.tar.gz
 	https://gitlab.freedesktop.org/virgl/venus-protocol/-/archive/v1.1.3/venus-protocol-v1.1.3.tar.gz
+	https://gitlab.freedesktop.org/wayland/wayland-protocols/-/releases/1.50/downloads/wayland-protocols-1.50.tar.xz
 )
 TERMUX_PKG_SHA256=(
-	4e4e438eac7b840a9383988cbb7c08dad8041da544b9319fc26d319fa7348961
+	d26e4e5af9d7d2e370707337c66aa11da3d9bcc3926e075ff09cfa05748de303
 	c5a362ca28e0a35042db1baeadaf9183500b216841e49d72714b80bae50b4445
+	4460c20cfcf68b994a5ee206ed15fc19ad312f16c96075186e83b0e3f4aa48a5
 )
 TERMUX_PKG_AUTO_UPDATE=true
+TERMUX_PKG_UPDATE_VERSION_REGEXP="^mesa-\\K[0-9].*"
 TERMUX_PKG_DEPENDS="libandroid-shmem, libc++, libdrm, libglvnd, libllvm (<< $TERMUX_LLVM_NEXT_MAJOR_VERSION), libwayland, libx11, libxext, libxfixes, libxshmfence, libxxf86vm, ncurses, vulkan-loader, zlib, zstd"
 TERMUX_PKG_SUGGESTS="mesa-dev"
-TERMUX_PKG_BUILD_DEPENDS="libclc, libwayland-cross-scanner, libwayland-protocols, libxrandr, llvm, llvm-tools, mlir, spirv-tools, xorgproto"
+TERMUX_PKG_BUILD_DEPENDS="libclc, libva, libwayland-cross-scanner, libwayland-protocols, libxrandr, llvm, llvm-tools, mlir, spirv-tools, xorgproto"
 TERMUX_PKG_BREAKS="osmesa, osmesa-demos"
 TERMUX_PKG_CONFLICTS="libmesa, ndk-sysroot (<= 25b), osmesa"
 TERMUX_PKG_REPLACES="libmesa, osmesa"
@@ -34,11 +37,14 @@ TERMUX_PKG_EXTRA_CONFIGURE_ARGS="
 -Dllvm=enabled
 -Dshared-llvm=enabled
 -Dplatforms=x11,wayland
--Dgallium-drivers=llvmpipe,softpipe,virgl,zink
--Dgallium-rusticl=true
+-Dgallium-rusticl=false
 -Dglvnd=enabled
 -Dxmlconfig=disabled
 -Dmesa-clc=system
+-Dgallium-va=enabled
+-Dtermux-va-bridge=enabled
+-Dtermux-va-wayland-shim=enabled
+-Dvideo-codecs=all
 "
 
 termux_step_host_build() {
@@ -143,12 +149,15 @@ termux_step_host_build() {
 }
 
 termux_step_post_get_source() {
-	# Do not use meson wrap projects, except the bundled venus-protocol
+	# Do not use meson wrap projects, except the bundled venus-protocol and wayland-protocols
 	mv subprojects/venus-protocol.wrap .
+	mv subprojects/wayland-protocols.wrap .
 	rm -rf subprojects
 	mkdir subprojects
 	mv venus-protocol.wrap subprojects/
 	mv venus-protocol-v1.1.3 subprojects/venus-protocol-1.1.3
+	mv wayland-protocols.wrap subprojects/
+	mv wayland-protocols-1.50 subprojects/wayland-protocols-1.50
 }
 
 termux_step_pre_configure() {
@@ -195,23 +204,30 @@ termux_step_pre_configure() {
 	export PATH="${_WRAPPER_BIN}:${CARGO_HOME}/bin:${HOSTBUILD_ROOTFS}/usr/bin:${PATH}"
 	export LD_LIBRARY_PATH="${HOSTBUILD_ROOTFS}/usr/lib/x86_64-linux-gnu"
 
-	local _vk_drivers="swrast,virtio"
+	local _vk_drivers=""
+	local _opengl_drivers="llvmpipe,softpipe,virgl,zink"
 	if [ $TERMUX_ARCH = "arm" ] || [ $TERMUX_ARCH = "aarch64" ]; then
-		_vk_drivers+=",freedreno"
+		_vk_drivers+="freedreno"
+		_opengl_drivers+=",freedreno"
 		TERMUX_PKG_EXTRA_CONFIGURE_ARGS+=" -Dfreedreno-kmds=msm,kgsl"
 	fi
 	TERMUX_PKG_EXTRA_CONFIGURE_ARGS+=" -Dvulkan-drivers=$_vk_drivers"
+	TERMUX_PKG_EXTRA_CONFIGURE_ARGS+=" -Dgallium-drivers=$_opengl_drivers"
 }
 
 termux_step_post_configure() {
 	rm -f "$_WRAPPER_BIN/cmake"
 }
 
+termux_step_make_install() {
+	# The fallback protocols are build inputs; libwayland-protocols owns their installed files.
+	$TERMUX_MESON install --no-rebuild --skip-subprojects=wayland-protocols
+}
+
 termux_step_post_make_install() {
 	# Create symlinks
 	ln -sf libEGL_mesa.so "${TERMUX_PREFIX}/lib/libEGL_mesa.so.0"
 	ln -sf libGLX_mesa.so "${TERMUX_PREFIX}/lib/libGLX_mesa.so.0"
-	ln -sf libRusticlOpenCL.so "${TERMUX_PREFIX}/lib/libRusticlOpenCL.so.1"
 
 	unset BINDGEN_EXTRA_CLANG_ARGS LLVM_CONFIG
 }
