@@ -1,0 +1,44 @@
+GLib 2.90 defines g_set_date_time() in its public headers. Keep the
+Nautilus helper and its instant-only comparison under a private name.
+
+--- a/src/nautilus-date-utilities.h
++++ b/src/nautilus-date-utilities.h
+@@ -29,5 +29,5 @@
+ /**
+- * g_set_date_time: (skip)
++ * nautilus_set_date_time: (skip)
+  * @date_time_pointer: (inout) (not optional) (nullable): a pointer to either
+  *   a #GDateTime or `NULL`
+  * @new_date_time: (nullable): a #GDateTime to assign to @date_time_pointer
+@@ -46,7 +46,7 @@
+  * Returns: true if the value of @date_time_pointer changed, false otherwise
+  */
+ static inline gboolean
+-g_set_date_time (GDateTime **date_time_pointer,
+-                 GDateTime  *new_date_time)
++nautilus_set_date_time (GDateTime **date_time_pointer,
++                        GDateTime  *new_date_time)
+ {
+     GDateTime *old_date_time;
+--- a/src/nautilus-date-entry-row.c
++++ b/src/nautilus-date-entry-row.c
+@@ -48,4 +48,4 @@
+-    if (!g_set_date_time (&self->date_time, date_time))
++    if (!nautilus_set_date_time (&self->date_time, date_time))
+     {
+         return;
+     }
+--- a/src/nautilus-date-range-dialog.c
++++ b/src/nautilus-date-range-dialog.c
+@@ -147,9 +147,9 @@
+     g_autoptr (GDateTime) now = g_date_time_new_now_local ();
+     if (g_date_time_compare (start, now) == 1)
+     {
+-        g_set_date_time (&start, now);
++        nautilus_set_date_time (&start, now);
+     }
+     if (g_date_time_compare (end, now) == 1)
+     {
+-        g_set_date_time (&end, now);
++        nautilus_set_date_time (&end, now);
+     }
