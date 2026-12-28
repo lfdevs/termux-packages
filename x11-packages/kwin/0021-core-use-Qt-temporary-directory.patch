@@ -1,0 +1,50 @@
+From fc6e398542e91a94d3e36df15cf7531c329059fc Mon Sep 17 00:00:00 2001
+From: lfdevs <lfdevs@lfdevs.com>
+Date: Sun, 27 Dec 2026 23:31:47 +0800
+Subject: [PATCH] core/shmgraphicsbufferallocator: use Qt's temporary directory
+
+Use Qt’s session-aware temporary directory for the fallback SHM file. The hardcoded /tmp is not writable in native Termux, so mkstemp fails and software-rendered buffers cannot be allocated. Log the selected path and system error when file creation fails.
+---
+ src/core/shmgraphicsbufferallocator.cpp | 12 +++++++++---
+ 1 file changed, 9 insertions(+), 3 deletions(-)
+
+diff --git a/src/core/shmgraphicsbufferallocator.cpp b/src/core/shmgraphicsbufferallocator.cpp
+index f2f30b13cb..c1a5171da5 100644
+--- a/src/core/shmgraphicsbufferallocator.cpp
++++ b/src/core/shmgraphicsbufferallocator.cpp
+@@ -10,9 +10,14 @@
+ 
+ #include "core/graphicsbuffer.h"
+ #include "utils/memorymap.h"
++#include "utils/common.h"
+ 
++#include <QDir>
++#include <QFile>
+ #include <drm_fourcc.h>
++#include <errno.h>
+ #include <fcntl.h>
++#include <string.h>
+ #include <sys/mman.h>
+ #include <unistd.h>
+ 
+@@ -109,13 +114,14 @@ GraphicsBuffer *ShmGraphicsBufferAllocator::allocate(const GraphicsBufferOptions
+ 
+     fcntl(fd.get(), F_ADD_SEALS, F_SEAL_SHRINK | F_SEAL_GROW | F_SEAL_SEAL);
+ #else
+-    char templateName[] = "/tmp/kwin-shm-XXXXXX";
+-    FileDescriptor fd{mkstemp(templateName)};
++    QByteArray templateName = QFile::encodeName(QDir::temp().filePath(QStringLiteral("kwin-shm-XXXXXX")));
++    FileDescriptor fd{mkstemp(templateName.data())};
+     if (!fd.isValid()) {
++        qCWarning(KWIN_CORE, "Failed to create shared memory file in %s: %s", templateName.constData(), strerror(errno));
+         return nullptr;
+     }
+ 
+-    unlink(templateName);
++    unlink(templateName.constData());
+     int flags = fcntl(fd.get(), F_GETFD);
+     if (flags == -1 || fcntl(fd.get(), F_SETFD, flags | FD_CLOEXEC) == -1) {
+         return nullptr;
+-- 
+2.47.3
+
