@@ -1,0 +1,10 @@
+--- a/src/freedreno/perfcntrs/meson.build
++++ b/src/freedreno/perfcntrs/meson.build
+@@ -36,6 +36,6 @@ dep_libconfig = dependency('libconfig', required : false)
+ dep_curses = dependency('curses', required : false)
+ 
+-if dep_libconfig.found() and dep_curses.found()
++if system_has_kms_drm and dep_libconfig.found() and dep_curses.found()
+   fdperf = executable(
+     'fdperf',
+     ['fdperf.c', freedreno_xml_header_files],
