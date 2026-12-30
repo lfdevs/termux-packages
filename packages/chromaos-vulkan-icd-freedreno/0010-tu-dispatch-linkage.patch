@@ -1,0 +1,10 @@
+--- a/src/freedreno/vulkan/tu_cmd_buffer.cc
++++ b/src/freedreno/vulkan/tu_cmd_buffer.cc
+@@ -11984,6 +11984,6 @@ tu_cs_wge_cntl(const struct tu_device *dev, const struct ir3_shader_variant *v, c
+ 
+ template <chip CHIP>
+-static void
++void
+ tu_dispatch(struct tu_cmd_buffer *cmd,
+             const struct tu_dispatch_info *info)
+ {

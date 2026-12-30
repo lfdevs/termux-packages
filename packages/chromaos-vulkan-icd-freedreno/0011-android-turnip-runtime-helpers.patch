@@ -1,0 +1,14 @@
+--- a/src/freedreno/vulkan/tu_pipeline_rt.cc
++++ b/src/freedreno/vulkan/tu_pipeline_rt.cc
+@@ -2206,1 +2206,3 @@
++#ifdef __GLIBC__
+    malloc_trim(0);
++#endif
+--- a/src/freedreno/vulkan/tu_prism.cc
++++ b/src/freedreno/vulkan/tu_prism.cc
+@@ -1618,1 +1618,5 @@
++#ifdef __ANDROID__
++   const char *program_invocation_short_name = getprogname();
++#endif
++
+    const char *env = getenv("CHROMAPRISM");

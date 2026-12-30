@@ -1,0 +1,12 @@
+diff --git a/src/freedreno/vulkan/tu_device.cc b/src/freedreno/vulkan/tu_device.cc
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -5455,7 +5455,7 @@ tu_GetMemoryHostPointerPropertiesEXT(
+    VkMemoryHostPointerPropertiesEXT *pMemoryHostPointerProperties)
+ {
+    VK_FROM_HANDLE(tu_device, device, _device);
+-   uintptr_t os_page_size;
++   uint64_t os_page_size;
+    os_get_page_size(&os_page_size);
+ 
+    switch (handleType) {
